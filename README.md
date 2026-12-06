@@ -12,7 +12,7 @@ MongoDB, and JWT-backed API. The repository currently contains the
 ```text
 baseline-v1/
   backend/       Express API and MongoDB models
-  frontend/      React application served by Vite
+  frontend/      React application built with Vite
   security-labs/ Synthetic security-testing examples
   semgrep-rules/ Custom Semgrep rules
   trufflehog-custom.yml
@@ -20,20 +20,46 @@ baseline-v1/
 
 ## Run with Docker Compose
 
-Start Docker Desktop, then run this from the repository root:
+Install Git and Docker Desktop on Windows or macOS. On Linux, install Docker
+Engine and the Docker Compose v2 plugin. Start Docker with Linux containers
+enabled and make sure `docker compose version` prints a version.
 
-```powershell
+Clone the repository and start the app:
+
+```sh
+git clone https://github.com/yeshu-007/Inventory_Management_System.git
+cd Inventory_Management_System
 docker compose up --build --wait
 ```
 
-Compose pulls MongoDB, builds the frontend and backend images, and starts all
-three services in dependency order. Open [the inventory app](http://127.0.0.1:5173)
-or check [API health](http://127.0.0.1:5000/api/health). Ports bind to loopback.
-If a port is occupied, set `IMS_WEB_PORT` or `IMS_API_PORT` before starting.
+The first run needs internet access to pull base images and install dependencies.
+Compose builds the frontend and backend and starts MongoDB automatically.
+Docker handles Node.js and MongoDB inside the containers. The default
+configuration generates the JWT signing key at startup.
 
-The API generates a temporary JWT signing key at startup if `JWT_SECRET` is
-unset, so an API restart signs users out. MongoDB data persists in a named
-volume when you stop the stack with `docker compose down`.
+### Use the app
+
+1. Open [the inventory app](http://127.0.0.1:5173). The [API health endpoint](http://127.0.0.1:5000/api/health) should show `{"status":"ok"}`.
+2. Enter a test email and a password of at least eight characters. Click **Register**, then **Login** with the same details.
+3. Fill in the product editor and click **Add**. Try the product name `Notebook`, SKU `NB-001`, category `Stationery`, supplier `Demo Supplier`, quantity `10`, and price `50`.
+4. Use **Search** to filter by product name, **Edit** and **Update** to change a product, or **Delete** to remove it.
+
+### Manage the containers
+
+| Task | Command |
+| --- | --- |
+| Check service status | `docker compose ps` |
+| View startup errors or app logs | `docker compose logs --tail=100` |
+| Stop and remove containers | `docker compose down` |
+| Rebuild and restart after pulling changes | `docker compose up --build --wait` |
+
+Both published ports bind to loopback. If port 5173 or 5000 is occupied,
+set `IMS_WEB_PORT` or `IMS_API_PORT` in your shell before starting and use
+the new port in your browser.
+
+Registered accounts and products persist in the MongoDB volume across
+`docker compose down` and subsequent starts. If the backend uses its
+default temporary signing key, sign in again after a restart.
 
 ## GitHub Actions security checks
 
@@ -46,10 +72,9 @@ runs. Open its run in **Actions → Artifacts** for the available reports.
 | TruffleHog secret detection | Redacted JSON with commit, file, and line | Any detected credential candidate or scanner error |
 | OWASP ZAP passive DAST | HTML and JSON for the frontend and API health endpoint | Any medium or high alert, or a scan error |
 
-**Final Security Gate** checks all three scan jobs. The final Compose image
-build runs only after the gate passes. ZAP builds its own temporary stack so
-it has a running app to scan. The baseline contains intentional classroom
-findings, so a failed gate can be the expected result.
+**Final Security Gate** checks the results of all three scanners. ZAP builds
+and starts a temporary Compose stack to scan the running app. The baseline
+contains intentional classroom findings, so a failed gate can be expected.
 
 ## Requirements for running without Docker
 

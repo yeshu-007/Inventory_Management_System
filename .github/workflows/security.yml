@@ -168,16 +168,3 @@ jobs:
           for scanner, result in results.items():
               print(f"{scanner}: {result}")
           raise SystemExit(0 if all(result == "success" for result in results.values()) else 1)
-
-  docker-build:
-    name: Docker Compose Build
-    needs: security-gate
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with:
-          persist-credentials: false
-
-      - name: Build application images
-        run: docker compose build --pull
