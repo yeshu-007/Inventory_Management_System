@@ -18,7 +18,40 @@ baseline-v1/
   trufflehog-custom.yml
 ```
 
-## Requirements
+## Run with Docker Compose
+
+Start Docker Desktop, then run this from the repository root:
+
+```powershell
+docker compose up --build --wait
+```
+
+Compose pulls MongoDB, builds the frontend and backend images, and starts all
+three services in dependency order. Open [the inventory app](http://127.0.0.1:5173)
+or check [API health](http://127.0.0.1:5000/api/health). Ports bind to loopback.
+If a port is occupied, set `IMS_WEB_PORT` or `IMS_API_PORT` before starting.
+
+The API generates a temporary JWT signing key at startup if `JWT_SECRET` is
+unset, so an API restart signs users out. MongoDB data persists in a named
+volume when you stop the stack with `docker compose down`.
+
+## GitHub Actions security checks
+
+The **Inventory Security Pipeline** runs on pushes, pull requests, and manual
+runs. Open its run in **Actions → Artifacts** for the available reports.
+
+| Check | Reports | Failure condition |
+| --- | --- | --- |
+| Semgrep SAST | JSON and SARIF | Any rule finding or scanner error |
+| TruffleHog secret detection | Redacted JSON with commit, file, and line | Any detected credential candidate or scanner error |
+| OWASP ZAP passive DAST | HTML and JSON for the frontend and API health endpoint | Any medium or high alert, or a scan error |
+
+**Final Security Gate** checks all three scan jobs. The final Compose image
+build runs only after the gate passes. ZAP builds its own temporary stack so
+it has a running app to scan. The baseline contains intentional classroom
+findings, so a failed gate can be the expected result.
+
+## Requirements for running without Docker
 
 - Node.js 22
 - MongoDB running locally, or a disposable Atlas database

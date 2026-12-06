@@ -1,0 +1,183 @@
+name: Inventory Security Pipeline
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sast:
+    name: Semgrep SAST
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: python -m pip install semgrep
+
+      - name: Scan source code
+        run: |
+          mkdir -p reports
+          semgrep scan \
+            --config p/default \
+            --config baseline-v1/semgrep-rules \
+            --exclude node_modules --exclude dist \
+            --metrics=off --strict --error \
+            --json --output reports/semgrep.json \
+            --sarif-output reports/semgrep.sarif \
+            baseline-v1
+
+      - name: Upload Semgrep reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: semgrep-report
+          path: reports/
+
+  secrets:
+    name: TruffleHog Secret Detection
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Scan Git history and write a redacted report
+        shell: bash
+        run: |
+          mkdir -p reports
+          # Give detached pull-request checkouts a ref that the scanner's local clone can see.
+          git update-ref "refs/heads/ci-scan-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" HEAD
+          docker run --rm --network none \
+            --user "$(id -u):$(id -g)" --env HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/trufflesecurity/trufflehog:3.99.6 \
+            git file:///repo \
+            --config=/repo/baseline-v1/trufflehog-custom.yml \
+            --no-verification --no-update --results=unverified,unknown \
+            --fail --fail-on-scan-errors --json |
+            jq -s 'map({
+              detector: .DetectorName,
+              verified: .Verified,
+              location: (.SourceMetadata.Data.Git | {commit, file, line})
+            })' > reports/trufflehog.json
+
+      - name: Upload TruffleHog report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: trufflehog-report
+          path: reports/trufflehog.json
+
+  dast:
+    name: OWASP ZAP DAST (${{ matrix.target.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - name: frontend
+            url: http://127.0.0.1:5173/
+          - name: api
+            url: http://127.0.0.1:5000/api/health
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Start disposable Compose stack
+        run: docker compose up --build --wait --wait-timeout 120
+
+      - name: Run ZAP passive baseline
+        env:
+          ZAP_TARGET: ${{ matrix.target.url }}
+        run: |
+          mkdir -p zap-reports
+          chmod 0777 zap-reports
+          curl --fail --silent --show-error --max-time 10 "$ZAP_TARGET" >/dev/null
+          docker run --rm --network host \
+            -v "$GITHUB_WORKSPACE/zap-reports:/zap/wrk:rw" \
+            ghcr.io/zaproxy/zaproxy:stable \
+            zap-baseline.py -t "$ZAP_TARGET" -I \
+            -r zap-report.html -J zap-report.json
+
+      - name: Gate medium and high alerts
+        shell: python
+        run: |
+          import json
+          from pathlib import Path
+
+          sites = json.loads(Path("zap-reports/zap-report.json").read_text(encoding="utf-8"))["site"]
+          if not isinstance(sites, list) or not sites:
+              raise SystemExit("ZAP report contains no scanned sites.")
+          if any(not isinstance(site.get("alerts"), list) for site in sites):
+              raise SystemExit("ZAP report is missing an alerts list.")
+
+          count = sum(int(alert["riskcode"]) >= 2 for site in sites for alert in site["alerts"])
+          print(f"ZAP medium/high alerts: {count}")
+          raise SystemExit(int(count > 0))
+
+      - name: Upload ZAP reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: zap-${{ matrix.target.name }}-reports
+          path: zap-reports/
+
+      - name: Show Compose logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Stop disposable Compose stack
+        if: always()
+        run: docker compose down --volumes
+
+  security-gate:
+    name: Final Security Gate
+    needs: [sast, secrets, dast]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require all scan jobs to pass
+        shell: python
+        env:
+          SAST: ${{ needs.sast.result }}
+          SECRETS: ${{ needs.secrets.result }}
+          DAST: ${{ needs.dast.result }}
+        run: |
+          import os
+
+          results = {
+              "Semgrep": os.environ["SAST"],
+              "TruffleHog": os.environ["SECRETS"],
+              "OWASP ZAP": os.environ["DAST"],
+          }
+          for scanner, result in results.items():
+              print(f"{scanner}: {result}")
+          raise SystemExit(0 if all(result == "success" for result in results.values()) else 1)
+
+  docker-build:
+    name: Docker Compose Build
+    needs: security-gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build application images
+        run: docker compose build --pull

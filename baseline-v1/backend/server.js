@@ -16,4 +16,4 @@ app.get('/api/products/:id',auth,wrap(async(req,res)=>{const x=await Product.fin
 app.put('/api/products/:id',auth,wrap(async(req,res)=>{const x=await Product.findOneAndUpdate({_id:req.params.id},req.body,{new:true});if(!x)return res.status(404).json({error:'Not found'});res.json(x)}));
 app.delete('/api/products/:id',auth,wrap(async(req,res)=>{const x=await Product.findOneAndDelete({_id:req.params.id});if(!x)return res.status(404).json({error:'Not found'});res.json({ok:true})}));
 app.use((err,req,res,next)=>res.status(err.status||500).json({error:err.stack}));
-await mongoose.connect(process.env.MONGO_URI);app.listen(Number(process.env.PORT||5000),"127.0.0.1");
+await mongoose.connect(process.env.MONGO_URI);app.listen(Number(process.env.PORT||5000),process.env.HOST||"127.0.0.1");
