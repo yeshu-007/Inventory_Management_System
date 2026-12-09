@@ -1,6 +1,9 @@
+name: ims
+
 services:
   mongo:
     image: mongo:7
+    container_name: ims-mongo
     volumes:
       - mongo-data:/data/db
     healthcheck:
@@ -11,14 +14,16 @@ services:
       start_period: 10s
 
   backend:
+    image: ims-backend:local
     build: ./baseline-v1/backend
+    container_name: ims-backend
     environment:
       HOST: 0.0.0.0
       PORT: "5000"
       MONGO_URI: mongodb://mongo:27017/ims
       JWT_SECRET: "${JWT_SECRET:-}"
     ports:
-      - "127.0.0.1:${IMS_API_PORT:-5000}:5000"
+      - "127.0.0.1:${IMS_API_PORT:-5001}:5000"
     depends_on:
       mongo:
         condition: service_healthy
@@ -29,9 +34,11 @@ services:
       retries: 12
 
   frontend:
+    image: ims-frontend:local
     build: ./baseline-v1/frontend
+    container_name: ims-frontend
     ports:
-      - "127.0.0.1:${IMS_WEB_PORT:-5173}:80"
+      - "127.0.0.1:${IMS_WEB_PORT:-5174}:80"
     depends_on:
       backend:
         condition: service_healthy

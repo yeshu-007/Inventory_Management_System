@@ -153,3 +153,98 @@ or scan systems without permission.
 The Vite development server configuration is for local use, not production
 security configuration. Stop both development servers before switching
 branches or environments, and use a separate database for each environment.
+
+## DevSecOps and container configuration
+
+The repository includes root-level `compose.yml`, `.env.example`, the
+`.github/workflows/security.yml` pipeline, Terraform configuration under
+`infrastructure/terraform/`, and actual evidence under `security-reports/`.
+
+Copy the environment template before running Compose:
+
+```powershell
+Copy-Item .env.example .env
+docker compose config
+docker compose up --build -d
+docker compose ps
+docker compose logs --tail=100
+```
+
+The Compose stack uses a local MongoDB container because no MongoDB Atlas URI
+is configured in the repository. It publishes the frontend on
+`http://127.0.0.1:5174` and the API on `http://127.0.0.1:5001` by default.
+Change `IMS_WEB_PORT` or `IMS_API_PORT` in `.env` if those host ports conflict.
+Do not add real credentials to `.env.example` or commit `.env`.
+
+## GitHub Actions security pipeline
+
+The `DevSecOps Security Pipeline` runs Semgrep, TruffleHog, OWASP ZAP and a
+final security gate on pushes, pull requests and manual dispatches.
+
+Required secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `ZAP_JWT_SECRET` | Optional. A non-production JWT secret for the disposable ZAP Compose stack. |
+
+The workflow may use a CI-only fallback if `ZAP_JWT_SECRET` is not set, but a
+dedicated secret is recommended. Use a disposable database and never production
+data for DAST. Reports are uploaded as GitHub Actions artifacts even when a
+scanner fails.
+
+The final gate fails when Semgrep, TruffleHog or ZAP does not complete
+successfully. Semgrep uses custom rules plus `p/default`, TruffleHog scans Git
+history and ZAP runs a passive baseline against the isolated frontend.
+
+## Security report locations
+
+All locally generated reports are under `security-reports/`:
+
+- `security-reports/semgrep/`
+- `security-reports/trufflehog/`
+- `security-reports/zap/`
+- `security-reports/trivy/`
+- `security-reports/terraform/`
+- `security-reports/security-summary.md`
+
+Reports that contain scanner findings must be sanitized; raw secret values
+must not be committed.
+
+## Trivy commands
+
+```powershell
+docker pull aquasec/trivy:latest
+docker run --rm aquasec/trivy:latest --version
+docker save ims-frontend:local -o .tmp-images/frontend.tar
+docker save ims-backend:local -o .tmp-images/backend.tar
+docker run --rm -v trivy-cache:/root/.cache/trivy -v "${PWD}\.tmp-images:/input:ro" aquasec/trivy:latest image --format json --output /input/frontend.json --input /input/frontend.tar
+docker run --rm -v trivy-cache:/root/.cache/trivy -v "${PWD}\.tmp-images:/input:ro" aquasec/trivy:latest image --format json --output /input/backend.json --input /input/backend.tar
+```
+
+Trivy image and filesystem JSON/text outputs are stored in
+`security-reports/trivy/`. Vulnerability summary CSVs count vulnerability
+findings separately from Trivy secret and misconfiguration findings.
+
+## Terraform validation
+
+The proposed AWS classroom configuration is in
+`infrastructure/terraform/`. It defines one VPC, public/private subnets,
+an internet gateway, public/private route tables and associations, one
+security group, one EC2 instance, one IAM role/policy/profile, and one private
+S3 bucket. No infrastructure is provisioned by this repository.
+
+```powershell
+Set-Location infrastructure/terraform
+terraform init -backend=false
+terraform fmt -recursive
+terraform validate
+terraform -version | Out-File -Encoding utf8 ../../security-reports/terraform/version.txt
+terraform validate -json | Out-File -Encoding utf8 ../../security-reports/terraform/validation.json
+terraform providers | Out-File -Encoding utf8 ../../security-reports/terraform/providers.txt
+Set-Location ../..
+```
+
+Do not run `terraform apply` or `terraform destroy` for this classroom
+validation task. AWS credentials are not required for `terraform validate`,
+and the configuration uses variables and provider environment credentials only
+if provisioning is later approved.

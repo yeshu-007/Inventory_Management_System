@@ -1,0 +1,276 @@
+
+Report Summary
+
+┌────────────────────────────────────────┬────────────┬─────────────────┬─────────┬───────────────────┐
+│                 Target                 │    Type    │ Vulnerabilities │ Secrets │ Misconfigurations │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ baseline-v1/backend/package-lock.json  │    npm     │        2        │    -    │         -         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ baseline-v1/frontend/package-lock.json │    npm     │        0        │    -    │         -         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ baseline-v1/backend/Dockerfile         │ dockerfile │        -        │    -    │         1         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ baseline-v1/frontend/Dockerfile        │ dockerfile │        -        │    -    │         2         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ infrastructure/terraform               │ terraform  │        -        │    -    │         0         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ infrastructure/terraform/compute.tf    │ terraform  │        -        │    -    │         1         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ infrastructure/terraform/network.tf    │ terraform  │        -        │    -    │         2         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ infrastructure/terraform/security.tf   │ terraform  │        -        │    -    │         2         │
+├────────────────────────────────────────┼────────────┼─────────────────┼─────────┼───────────────────┤
+│ infrastructure/terraform/storage.tf    │ terraform  │        -        │    -    │         3         │
+└────────────────────────────────────────┴────────────┴─────────────────┴─────────┴───────────────────┘
+Legend:
+- '-': Not scanned
+- '0': Clean (no security findings detected)
+
+
+baseline-v1/backend/package-lock.json (npm)
+===========================================
+Total: 2 (UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 1, CRITICAL: 1)
+
+┌─────────┬─────────────────┬──────────┬────────┬───────────────────┬───────────────┬─────────────────────────────────────────────────────────────┐
+│ Library │  Vulnerability  │ Severity │ Status │ Installed Version │ Fixed Version │                            Title                            │
+├─────────┼─────────────────┼──────────┼────────┼───────────────────┼───────────────┼─────────────────────────────────────────────────────────────┤
+│ mongodb │ CVE-2026-126837 │ CRITICAL │ fixed  │ 6.20.0            │ 7.8.0         │ MongoDB Node.js driver SRV validation can redirect database │
+│         │                 │          │        │                   │               │ traffic outside the expected...                             │
+│         │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-126837                 │
+│         ├─────────────────┼──────────┤        │                   ├───────────────┼─────────────────────────────────────────────────────────────┤
+│         │ CVE-2026-119179 │ HIGH     │        │                   │ 6.22.0, 7.8.0 │ mongodb: MongoDB Node.js driver: Information disclosure via │
+│         │                 │          │        │                   │               │ premature connection pool reuse                             │
+│         │                 │          │        │                   │               │ https://avd.aquasec.com/nvd/cve-2026-119179                 │
+└─────────┴─────────────────┴──────────┴────────┴───────────────────┴───────────────┴─────────────────────────────────────────────────────────────┘
+
+baseline-v1/backend/Dockerfile (dockerfile)
+===========================================
+Tests: 27 (SUCCESSES: 26, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 0)
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────
+
+
+
+baseline-v1/frontend/Dockerfile (dockerfile)
+============================================
+Tests: 27 (SUCCESSES: 25, FAILURES: 2)
+Failures: 2 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+DS-0002 (HIGH): Specify at least 1 USER command in Dockerfile with non-root user as argument
+════════════════════════════════════════
+Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile.
+
+See https://avd.aquasec.com/misconfig/ds-0002
+────────────────────────────────────────
+
+
+DS-0026 (LOW): Add HEALTHCHECK instruction in your Dockerfile
+════════════════════════════════════════
+You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers.
+
+See https://avd.aquasec.com/misconfig/ds-0026
+────────────────────────────────────────
+
+
+
+infrastructure/terraform/compute.tf (terraform)
+===============================================
+Tests: 1 (SUCCESSES: 0, FAILURES: 1)
+Failures: 1 (UNKNOWN: 0, LOW: 0, MEDIUM: 0, HIGH: 1, CRITICAL: 0)
+
+AWS-0131 (HIGH): Root block device is not encrypted.
+════════════════════════════════════════
+Block devices should be encrypted to ensure sensitive data is held securely at rest.
+
+
+See https://avd.aquasec.com/misconfig/aws-0131
+────────────────────────────────────────
+ infrastructure/terraform/compute.tf:22-38
+────────────────────────────────────────
+  22 ┌ resource "aws_instance" "ims" {
+  23 │   ami                         = var.ami_id != null ? var.ami_id : data.aws_ami.amazon_linux[0].id
+  24 │   instance_type               = var.instance_type
+  25 │   subnet_id                   = aws_subnet.public.id
+  26 │   vpc_security_group_ids      = [aws_security_group.ims.id]
+  27 │   iam_instance_profile        = aws_iam_instance_profile.ims.name
+  28 │   associate_public_ip_address = true
+  29 │ 
+  30 └   metadata_options {
+  ..   
+────────────────────────────────────────
+
+
+
+infrastructure/terraform/network.tf (terraform)
+===============================================
+Tests: 2 (SUCCESSES: 0, FAILURES: 2)
+Failures: 2 (UNKNOWN: 0, LOW: 0, MEDIUM: 1, HIGH: 1, CRITICAL: 0)
+
+AWS-0164 (HIGH): Subnet associates public IP address.
+════════════════════════════════════════
+You should limit the provision of public IP addresses for resources. Resources should not be exposed on the public internet, but should have access limited to consumers required for the function of your application.
+
+
+See https://avd.aquasec.com/misconfig/aws-0164
+────────────────────────────────────────
+ infrastructure/terraform/network.tf:23
+   via infrastructure/terraform/network.tf:19-29 (aws_subnet.public)
+────────────────────────────────────────
+  19   resource "aws_subnet" "public" {
+  20     vpc_id                  = aws_vpc.ims.id
+  21     cidr_block              = var.public_subnet_cidr
+  22     availability_zone       = var.availability_zone
+  23 [   map_public_ip_on_launch = true
+  24   
+  25     tags = {
+  26       Name = "${var.project_name}-${var.environment}-public"
+  27       Tier = "public"
+  ..   
+────────────────────────────────────────
+
+
+AWS-0178 (MEDIUM): VPC does not have VPC Flow Logs enabled.
+════════════════════════════════════════
+VPC Flow Logs provide visibility into network traffic that traverses the VPC and can be used to detect anomalous traffic or insight during security workflows.
+
+
+See https://avd.aquasec.com/misconfig/aws-0178
+────────────────────────────────────────
+ infrastructure/terraform/network.tf:1-9
+────────────────────────────────────────
+   1 ┌ resource "aws_vpc" "ims" {
+   2 │   cidr_block           = var.vpc_cidr
+   3 │   enable_dns_support   = true
+   4 │   enable_dns_hostnames = true
+   5 │ 
+   6 │   tags = {
+   7 │     Name = "${var.project_name}-${var.environment}-vpc"
+   8 │   }
+   9 └ }
+────────────────────────────────────────
+
+
+
+infrastructure/terraform/security.tf (terraform)
+================================================
+Tests: 2 (SUCCESSES: 0, FAILURES: 2)
+Failures: 2 (UNKNOWN: 0, LOW: 1, MEDIUM: 0, HIGH: 0, CRITICAL: 1)
+
+AWS-0104 (CRITICAL): Security group rule allows unrestricted egress to any IP address.
+════════════════════════════════════════
+Opening up ports to connect out to the public internet is generally to be avoided. You should restrict access to IP addresses or ranges that are explicitly required where possible.
+
+
+See https://avd.aquasec.com/misconfig/aws-0104
+────────────────────────────────────────
+ infrastructure/terraform/security.tf:42
+   via infrastructure/terraform/security.tf:38-43 (egress)
+    via infrastructure/terraform/security.tf:1-44 (aws_security_group.ims)
+────────────────────────────────────────
+   1   resource "aws_security_group" "ims" {
+   .   
+  42 [     cidr_blocks = ["0.0.0.0/0"]
+  ..   
+  44   }
+────────────────────────────────────────
+
+
+AWS-0124 (LOW): Security group rule does not have a description.
+════════════════════════════════════════
+Security group rules should include a description for auditing purposes.
+
+Simplifies auditing, debugging, and managing security groups.
+
+
+See https://avd.aquasec.com/misconfig/aws-0124
+────────────────────────────────────────
+ infrastructure/terraform/security.tf:38-43
+   via infrastructure/terraform/security.tf:1-44 (aws_security_group.ims)
+────────────────────────────────────────
+   1   resource "aws_security_group" "ims" {
+   .   
+  38 ┌   egress {
+  39 │     from_port   = 0
+  40 │     to_port     = 0
+  41 │     protocol    = "-1"
+  42 │     cidr_blocks = ["0.0.0.0/0"]
+  43 └   }
+  44   }
+────────────────────────────────────────
+
+
+
+infrastructure/terraform/storage.tf (terraform)
+===============================================
+Tests: 3 (SUCCESSES: 0, FAILURES: 3)
+Failures: 3 (UNKNOWN: 0, LOW: 1, MEDIUM: 1, HIGH: 1, CRITICAL: 0)
+
+AWS-0089 (LOW): Bucket has logging disabled
+════════════════════════════════════════
+Ensures S3 bucket logging is enabled for S3 buckets
+
+See https://avd.aquasec.com/misconfig/aws-0089
+────────────────────────────────────────
+ infrastructure/terraform/storage.tf:3-9
+────────────────────────────────────────
+   3 ┌ resource "aws_s3_bucket" "ims" {
+   4 │   bucket = "${var.project_name}-${var.environment}-${data.aws_caller_identity.current.account_id}"
+   5 │ 
+   6 │   tags = {
+   7 │     Name = "${var.project_name}-${var.environment}-bucket"
+   8 │   }
+   9 └ }
+────────────────────────────────────────
+
+
+AWS-0090 (MEDIUM): Bucket does not have versioning enabled
+════════════════════════════════════════
+Versioning in Amazon S3 is a means of keeping multiple variants of an object in the same bucket.
+
+You can use the S3 Versioning feature to preserve, retrieve, and restore every version of every object stored in your buckets.
+
+With versioning you can recover more easily from both unintended user actions and application failures.
+
+When you enable versioning, also keep in mind the potential costs of storing noncurrent versions of objects. To help manage those costs, consider setting up an S3 Lifecycle configuration.
+
+
+See https://avd.aquasec.com/misconfig/aws-0090
+────────────────────────────────────────
+ infrastructure/terraform/storage.tf:3-9
+────────────────────────────────────────
+   3 ┌ resource "aws_s3_bucket" "ims" {
+   4 │   bucket = "${var.project_name}-${var.environment}-${data.aws_caller_identity.current.account_id}"
+   5 │ 
+   6 │   tags = {
+   7 │     Name = "${var.project_name}-${var.environment}-bucket"
+   8 │   }
+   9 └ }
+────────────────────────────────────────
+
+
+AWS-0132 (HIGH): Bucket does not encrypt data with a customer managed key.
+════════════════════════════════════════
+Encryption using AWS keys provides protection for your S3 buckets. To gain greater control over encryption, such as key rotation, access policies, and auditability, use customer managed keys (CMKs) with SSE-KMS.
+Note that SSE-KMS is not supported for S3 server access logging destination buckets; in such cases, use SSE-S3 instead.
+
+
+See https://avd.aquasec.com/misconfig/aws-0132
+────────────────────────────────────────
+ infrastructure/terraform/storage.tf:3-9
+────────────────────────────────────────
+   3 ┌ resource "aws_s3_bucket" "ims" {
+   4 │   bucket = "${var.project_name}-${var.environment}-${data.aws_caller_identity.current.account_id}"
+   5 │ 
+   6 │   tags = {
+   7 │     Name = "${var.project_name}-${var.environment}-bucket"
+   8 │   }
+   9 └ }
+────────────────────────────────────────
+
+

@@ -1,0 +1,33 @@
+                   
+                   
+┌─────────────────┐
+│ 3 Code Findings │
+└─────────────────┘
+                                 
+    baseline-v1\backend\server.js
+    ❯❱ baseline-v1.semgrep-rules.ims-direct-body-create
+          ❰❰ Blocking ❱❱
+          Validate and allowlist fields.
+                                        
+           14┆ app.post('/api/products',auth,wrap(async(req,res)=>res.status(201).json(await
+               Product.create(req.body))));                                                 
+   
+   ❯❯❱ baseline-v1.semgrep-rules.ims-unscoped-update
+          ❰❰ Blocking ❱❱
+          Enforce ownership.
+                            
+           16┆ app.put('/api/products/:id',auth,wrap(async(req,res)=>{const x=await          
+               Product.findOneAndUpdate({_id:req.params.id},req.body,{new:true});if(!x)return
+               res.status(404).json({error:'Not found'});res.json(x)}));                     
+                                       
+    baseline-v1\security-labs\static.js
+    ❯❱ javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret
+          ❰❰ Blocking ❱❱
+          A hard-coded credential was detected. It is not recommended to store credentials in source-code, as
+          this risks secrets being leaked and used by either an internal or external malicious adversary. It 
+          is recommended to use environment variables to securely provide credentials or retrieve credentials
+          from a secure vault or HSM (Hardware Security Module).                                             
+          Details: https://sg.run/4xN9                                                                       
+                                                                                                             
+            2┆ export function demo(value,token){return [crypto.createHash('md5').update(value).digest('he
+               x'),jwt.decode(token),Math.random(),jwt.sign({demo:true},'classroom-only-key')]; }         

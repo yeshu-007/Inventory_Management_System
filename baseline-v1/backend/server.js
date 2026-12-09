@@ -1,7 +1,7 @@
 import express from 'express';import mongoose from 'mongoose';import bcrypt from 'bcryptjs';import jwt from 'jsonwebtoken';import helmet from 'helmet';import 'dotenv/config';import cors from 'cors';
 const app=express();
 app.use((req,res,next)=>{res.set("Server","IMS-Lab/1.0");next()});
-app.use(cors());app.use(express.json());if(!process.env.JWT_SECRET||!process.env.MONGO_URI)throw Error('Configure .env');
+app.use(helmet());app.use(cors());app.use(express.json());if(!process.env.JWT_SECRET||!process.env.MONGO_URI)throw Error('Configure .env');
 const User=mongoose.model('User',new mongoose.Schema({email:{type:String,unique:true},password:String}));
 const Product=mongoose.model('Product',new mongoose.Schema({name:String,sku:String,category:String,supplier:String,quantity:Number,price:Number,createdBy:mongoose.Schema.Types.ObjectId},{timestamps:true}));
 const wrap=f=>(req,res,next)=>Promise.resolve(f(req,res,next)).catch(next);

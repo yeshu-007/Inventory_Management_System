@@ -3,4 +3,13 @@ node_modules/
 .env.*
 !.env.example
 dist/
-reports/
+build/
+*.tar
+*.tar.gz
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!terraform.tfvars.example
+*.tfplan
+security-reports/
